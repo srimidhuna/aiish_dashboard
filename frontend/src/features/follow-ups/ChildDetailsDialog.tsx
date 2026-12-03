@@ -1,10 +1,13 @@
-﻿import type { Child } from '../../types';
+﻿import { useEffect, useState } from 'react';
+import type { Child } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { PatientSummaryCard } from '../../components/ui/PatientSummaryCard';
 import { ChildOverviewCards } from '../../components/ui/ChildOverviewCards';
 import { RiskFactorChecklist } from '../../components/forms/RiskFactorChecklist';
-import { useQuery } from '@tanstack/react-query';
-import { screeningsService, followUpsService } from '../../services/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { screeningsService, followUpsService, mastersService, staffService } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { toast } from 'sonner';
 import { X } from 'lucide-react';
 
 interface ChildDetailsDialogProps {
@@ -14,6 +17,14 @@ interface ChildDetailsDialogProps {
 }
 
 export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialogProps) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const [provisionalDiagnosisRight, setProvisionalDiagnosisRight] = useState('');
+  const [provisionalDiagnosisLeft, setProvisionalDiagnosisLeft] = useState('');
+  const [recommendationTypeIds, setRecommendationTypeIds] = useState<string[]>([]);
+  const [recommendationOther, setRecommendationOther] = useState('');
+  const [testedBy, setTestedBy] = useState('');
+
   const { data: pastScreenings } = useQuery({
     queryKey: ['screenings', 'history', child?.id],
     queryFn: () => screeningsService.getByChildId(child!.id),
@@ -26,6 +37,86 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
     enabled: !!child?.id && isOpen,
   });
 
+  const { data: recommendationTypes } = useQuery({
+    queryKey: ['recommendationTypes'],
+    queryFn: () => mastersService.listRecommendationTypes(),
+    enabled: isOpen,
+  });
+
+  const { data: staffList = [] } = useQuery({
+    queryKey: ['staff'],
+    queryFn: () => staffService.list(),
+    enabled: isOpen,
+  });
+
+  const latestFollowUp = followUps
+    ?.slice()
+    .sort((a, b) => new Date(b.scheduledDate).getTime() - new Date(a.scheduledDate).getTime())[0];
+
+  useEffect(() => {
+    if (!isOpen || !latestFollowUp) return;
+    setProvisionalDiagnosisRight(latestFollowUp.provisionalDiagnosisRight || '');
+    setProvisionalDiagnosisLeft(latestFollowUp.provisionalDiagnosisLeft || '');
+    setRecommendationTypeIds(latestFollowUp.recommendationTypeIds || []);
+
+    const lines = (latestFollowUp.notes || '').split('\n');
+    const otherLine = lines.find((l) => l.startsWith('Other Recommendations: '));
+    const testedLine = lines.find((l) => l.startsWith('Tested by: '));
+
+    setRecommendationOther(otherLine ? otherLine.replace('Other Recommendations: ', '').trim() : '');
+    if (testedLine) {
+      setTestedBy(testedLine.replace('Tested by: ', '').trim());
+    } else if (user && staffList.length > 0) {
+      const staffRec = staffList.find((s) => s.email === user.email);
+      setTestedBy(staffRec ? staffRec.fullName : '');
+    } else {
+      setTestedBy('');
+    }
+  }, [isOpen, latestFollowUp, user, staffList]);
+
+  const toggleRecommendation = (id: string) => {
+    setRecommendationTypeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const saveDiagnosisMutation = useMutation({
+    mutationFn: async () => {
+      if (!latestFollowUp) return;
+      const baseNotesLines = (latestFollowUp.notes || '')
+        .split('\n')
+        .filter((l) => !l.startsWith('Other Recommendations: ') && !l.startsWith('Tested by: '))
+        .filter((l, i, arr) => !(l === '' && i === arr.length - 1));
+
+      if (recommendationOther.trim()) {
+        baseNotesLines.push(`Other Recommendations: ${recommendationOther.trim()}`);
+      }
+      if (testedBy) {
+        baseNotesLines.push(`Tested by: ${testedBy}`);
+      }
+      const finalNotes = baseNotesLines.join('\n').trim();
+
+      await followUpsService.update(latestFollowUp.id, {
+        provisionalDiagnosisRight: provisionalDiagnosisRight.trim() || undefined,
+        provisionalDiagnosisLeft: provisionalDiagnosisLeft.trim() || undefined,
+        recommendationTypeIds,
+        notes: finalNotes || undefined,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['followUps'] });
+      queryClient.invalidateQueries({ queryKey: ['followUps', 'child', child?.id] });
+      queryClient.invalidateQueries({ queryKey: ['timeline'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      toast.success('Provisional diagnosis & recommendations saved!');
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { message?: string | string[] } }; message?: string };
+      const msg = e?.response?.data?.message || e?.message || 'Failed to save diagnosis & recommendations.';
+      toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
+    },
+  });
+
   if (!isOpen || !child) return null;
 
   const hasRiskFactor =
@@ -36,10 +127,6 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
   const completedScreenings = pastScreenings
     ?.filter(s => s.status === 'completed')
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()) ?? [];
-
-  const latestFollowUp = followUps
-    ?.slice()
-    .sort((a, b) => new Date(b.scheduledDate).getTime() - new Date(a.scheduledDate).getTime())[0];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
@@ -193,6 +280,96 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
                   <p className="text-muted-foreground text-xs font-medium mb-1 uppercase tracking-wide">Follow-up Status</p>
                   <p className="font-semibold capitalize">{latestFollowUp.status.replace(/_/g, ' ')}</p>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {latestFollowUp && (
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-5">
+              <h2 className="text-xl font-semibold border-b border-border pb-2 text-foreground">
+                Provisional Diagnosis &amp; Recommendations
+              </h2>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Provisional Diagnosis : Right Ear</label>
+                  <input
+                    type="text"
+                    value={provisionalDiagnosisRight}
+                    onChange={(e) => setProvisionalDiagnosisRight(e.target.value)}
+                    placeholder="Enter diagnosis for right ear"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Provisional Diagnosis : Left Ear</label>
+                  <input
+                    type="text"
+                    value={provisionalDiagnosisLeft}
+                    onChange={(e) => setProvisionalDiagnosisLeft(e.target.value)}
+                    placeholder="Enter diagnosis for left ear"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <label className="text-sm font-medium block">Recommendation</label>
+                <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
+                  {recommendationTypes?.map((rec) => (
+                    <label
+                      key={rec.id}
+                      className="flex items-center space-x-2 text-sm cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={recommendationTypeIds.includes(rec.id)}
+                        onChange={() => toggleRecommendation(rec.id)}
+                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary accent-primary"
+                      />
+                      <span className="font-medium text-foreground">{rec.label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="pt-2">
+                  <label className="text-sm font-medium">Others (Specify)</label>
+                  <input
+                    type="text"
+                    value={recommendationOther}
+                    onChange={(e) => setRecommendationOther(e.target.value)}
+                    placeholder="Specify other recommendations"
+                    className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-border flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="space-y-1.5 w-full sm:max-w-xs">
+                  <label className="text-sm font-medium">Tested By</label>
+                  <select
+                    value={testedBy}
+                    onChange={(e) => setTestedBy(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    <option value="">-- Select Staff --</option>
+                    {staffList
+                      .filter((s) => s.status !== 'deleted')
+                      .map((s) => (
+                        <option key={s.id} value={s.fullName}>
+                          {s.employeeId} — {s.fullName}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={() => saveDiagnosisMutation.mutate()}
+                  disabled={saveDiagnosisMutation.isPending}
+                >
+                  {saveDiagnosisMutation.isPending ? 'Saving...' : 'Save Diagnosis & Recommendations'}
+                </Button>
               </div>
             </div>
           )}
