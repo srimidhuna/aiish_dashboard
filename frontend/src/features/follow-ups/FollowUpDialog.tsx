@@ -155,9 +155,9 @@ export function FollowUpDialog({
       }
 
       const payload = {
-        babyId: data.childId,
+        childId: data.childId,
         followUpType: data.followUpType,
-        scheduledDate: new Date(data.scheduledDate).toISOString(),
+        scheduledDate: new Date(`${data.scheduledDate}T00:00:00`).toISOString(),
         provisionalDiagnosisRight: data.provisionalDiagnosisRight || undefined,
         provisionalDiagnosisLeft: data.provisionalDiagnosisLeft || undefined,
         recommendationTypeIds,

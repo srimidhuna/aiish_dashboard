@@ -43,7 +43,11 @@ const optionalEnum = <T extends [string, ...string[]]>(values: T) => z.enum(valu
 const schema = z.object({
   hospitalNumber: z.string().trim().min(1, 'MR Records No. is required'),
   pocdNumber: z.string().optional(),
-  uniqueMotherId: z.string().optional(),
+  uniqueMotherId: z
+    .string()
+    .trim()
+    .min(1, 'Unique Mother ID is required')
+    .regex(/^\d{12}$/, 'Unique Mother ID must be exactly 12 digits'),
   birthOrder: z.string().optional(),
 
   firstName: z.string().optional(),
@@ -155,7 +159,7 @@ const STEPS = [
 ];
 
 const STEP_FIELDS: Record<number, (keyof FormData)[]> = {
-  0: ['hospitalNumber', 'firstName', 'lastName', 'dateOfBirth', 'hospitalOfBirthId', 'districtId'],
+  0: ['hospitalNumber', 'uniqueMotherId', 'firstName', 'lastName', 'dateOfBirth', 'hospitalOfBirthId', 'districtId'],
   1: ['motherName', 'motherAadhaar', 'contactNumber', 'whatsappNumber', 'phone2', 'pinCode'],
   2: [],
   3: [],
@@ -245,6 +249,8 @@ export default function RegisterChildPage() {
     watch,
   } = useForm<FormData>({
     resolver: zodResolver(schema),
+    mode: 'onChange',
+    reValidateMode: 'onChange',
     defaultValues: {
       gender: 'male',
       nbsCentre: nbsCentre || '',
@@ -291,7 +297,16 @@ export default function RegisterChildPage() {
   const parentDistrict = watch('parentDistrict');
   const contactNumberValue = watch('contactNumber');
   const uniqueMotherIdValue = watch('uniqueMotherId');
+  const motherAadhaarValue = watch('motherAadhaar');
+  const firstNameValue = watch('firstName');
   const birthOrderValue = watch('birthOrder');
+
+  // Auto-fill Mother's Name when B/o prefix is selected
+  useEffect(() => {
+    if (firstNamePrefix === 'bo') {
+      setValue('motherName', firstNameValue || '', { shouldValidate: true, shouldDirty: true });
+    }
+  }, [firstNamePrefix, firstNameValue, setValue]);
 
   useEffect(() => {
     if (birthOrderValue && motherIdCheck.status === 'duplicate' && motherIdCheck.matches.length > 0 && !editId) {
@@ -975,10 +990,13 @@ export default function RegisterChildPage() {
                 </p>
               </div>
               <div className="col-span-2">
-                <label className="text-sm font-medium">Unique Mother ID</label>
+                <label className="text-sm font-medium">Unique Mother ID *</label>
                 <div className="relative">
                   <Input
                     {...register('uniqueMotherId')}
+                    placeholder="12-digit Mother ID"
+                    maxLength={12}
+                    inputMode="numeric"
                     onChange={(e) => {
                       register('uniqueMotherId').onChange(e);
                       const val = e.target.value.trim();
@@ -997,21 +1015,31 @@ export default function RegisterChildPage() {
                       }, 600);
                     }}
                     className={cn(
-                      motherIdCheck.status === 'duplicate' && 'border-amber-500 focus-visible:ring-amber-400',
-                      motherIdCheck.status === 'ok' && 'border-green-500 focus-visible:ring-green-400',
+                      errors.uniqueMotherId && 'border-destructive focus-visible:ring-destructive',
+                      !errors.uniqueMotherId && motherIdCheck.status === 'duplicate' && 'border-amber-500 focus-visible:ring-amber-400',
+                      !errors.uniqueMotherId && motherIdCheck.status === 'ok' && 'border-green-500 focus-visible:ring-green-400',
                     )}
                   />
                   {/* Status indicator */}
                   {motherIdCheck.status === 'checking' && (
                     <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground animate-pulse">Checking…</span>
                   )}
-                  {motherIdCheck.status === 'ok' && (
+                  {motherIdCheck.status === 'ok' && !errors.uniqueMotherId && (
                     <span className="absolute right-2 top-1/2 -translate-y-1/2 text-green-600 text-xs font-medium">✓ Unique</span>
                   )}
-                  {motherIdCheck.status === 'duplicate' && (
+                  {motherIdCheck.status === 'duplicate' && !errors.uniqueMotherId && (
                     <span className="absolute right-2 top-1/2 -translate-y-1/2 text-amber-600 text-xs font-medium">⚠ Duplicate</span>
                   )}
                 </div>
+                {errors.uniqueMotherId ? (
+                  <span className="text-xs text-destructive block mt-1">
+                    {errors.uniqueMotherId.message} ({(uniqueMotherIdValue || '').trim().length}/12 digits)
+                  </span>
+                ) : uniqueMotherIdValue?.trim() ? (
+                  <span className="text-xs text-green-600 block mt-1">12/12 digits</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground block mt-1">Required — 12 digits</span>
+                )}
 
                 {/* Duplicate warning + birth-order selector */}
                 {motherIdCheck.status === 'duplicate' && (
@@ -1188,9 +1216,11 @@ export default function RegisterChildPage() {
                   {...register('motherName')}
                   className={cn(errors.motherName && 'border-destructive')}
                 />
-                {errors.motherName && (
+                {errors.motherName ? (
                   <span className="text-xs text-destructive">{errors.motherName.message}</span>
-                )}
+                ) : firstNamePrefix === 'bo' && firstNameValue ? (
+                  <span className="text-xs text-green-600">Auto-filled from B/o First Name</span>
+                ) : null}
               </div>
               <div className="col-span-3">
                 <label className="text-sm font-medium">Father&apos;s Name</label>
@@ -1213,9 +1243,13 @@ export default function RegisterChildPage() {
                   )}
                 />
                 {errors.motherAadhaar ? (
-                  <span className="text-xs text-destructive">{errors.motherAadhaar.message}</span>
+                  <span className="text-xs text-destructive">
+                    {errors.motherAadhaar.message} ({(motherAadhaarValue || '').trim().length}/12 digits)
+                  </span>
                 ) : uniqueMotherIdValue ? (
-                  <span className="text-xs text-green-600">Auto-filled from Unique Mother ID</span>
+                  <span className="text-xs text-green-600">Auto-filled from Unique Mother ID (12/12 digits)</span>
+                ) : motherAadhaarValue?.trim() ? (
+                  <span className="text-xs text-green-600">12/12 digits</span>
                 ) : (
                   <span className="text-xs text-muted-foreground">Optional — 12 digits</span>
                 )}
@@ -1231,8 +1265,14 @@ export default function RegisterChildPage() {
                   inputMode="numeric"
                   className={cn(errors.contactNumber && 'border-destructive')}
                 />
-                {errors.contactNumber && (
-                  <span className="text-xs text-destructive">{errors.contactNumber.message}</span>
+                {errors.contactNumber ? (
+                  <span className="text-xs text-destructive">
+                    {errors.contactNumber.message} ({(contactNumberValue || '').trim().length}/10 digits)
+                  </span>
+                ) : contactNumberValue?.trim() ? (
+                  <span className="text-xs text-green-600">10/10 digits</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">10-digit Indian mobile number</span>
                 )}
               </div>
               <div className="col-span-3">
