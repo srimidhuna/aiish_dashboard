@@ -71,6 +71,13 @@ export class AuthController {
     return { message: 'Logged out successfully.' };
   }
 
+  @Get('hospitals')
+  @ApiOperation({ summary: 'List active hospitals for the login screen dropdown' })
+  @ApiOkResponse({ description: 'Array of active hospitals (id, name, centreType)' })
+  async listHospitals() {
+    return this.authService.listPublicHospitals();
+  }
+
   // ── GET /api/v1/auth/me ────────────────────────────────────────────────────
 
   @Get('me')
@@ -89,6 +96,6 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse({ description: 'Not authenticated or token expired' })
   async getMe(@CurrentUser() user: JwtPayload): Promise<UserProfileDto> {
-    return this.authService.getProfile(user.sub);
+    return this.authService.getProfile(user.sub, user.hospitalId);
   }
 }

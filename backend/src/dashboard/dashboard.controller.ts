@@ -1,4 +1,7 @@
-import { Controller, Get, UseGuards, Query, BadRequestException } from '@nestjs/common';
+import { Controller, Get, UseGuards, Query, BadRequestException, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { MonthlyReportService } from '@/dashboard/monthly-report.service';
+import { AnalyticsWorkbookService } from '@/dashboard/analytics-workbook.service';
 import {
   ApiTags,
   ApiOperation,
@@ -16,7 +19,55 @@ import { DashboardService } from '@/dashboard/dashboard.service';
 @Controller({ path: 'dashboard', version: '1' })
 @UseGuards(JwtAuthGuard)
 export class DashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(
+    private readonly dashboardService: DashboardService,
+    private readonly monthlyReport: MonthlyReportService,
+    private readonly analyticsWorkbook: AnalyticsWorkbookService,
+  ) {}
+
+  @Get('analytics-workbook')
+  @ApiOperation({ summary: '8-sheet analytics workbook data (JSON preview)' })
+  getAnalyticsWorkbook(@Query('year') year?: string, @Query('month') month?: string) {
+    return this.analyticsWorkbook.build(year, month);
+  }
+
+  @Get('analytics-workbook/download')
+  @ApiOperation({ summary: '8-sheet analytics workbook as .xlsx' })
+  async downloadAnalyticsWorkbook(
+    @Res() res: Response,
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+  ) {
+    const { buffer, filename } = await this.analyticsWorkbook.buildXlsx(year, month);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
+  }
+
+  @Get('monthly-report')
+  @ApiOperation({ summary: 'Month-wise screening report (JSON preview)' })
+  getMonthlyReport(@Query('year') year?: string, @Query('month') month?: string) {
+    return this.monthlyReport.build(year, month);
+  }
+
+  @Get('monthly-report/download')
+  @ApiOperation({ summary: 'Month-wise screening report as .docx' })
+  async downloadMonthlyReport(
+    @Res() res: Response,
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+  ) {
+    const { buffer, filename } = await this.monthlyReport.buildDocx(year, month);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
+  }
 
   @Get('overview')
   @ApiOperation({ summary: 'Executive overview KPIs' })

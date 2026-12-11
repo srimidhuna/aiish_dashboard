@@ -153,6 +153,11 @@ export default function HospitalsPage() {
               <CardContent>
                 <div className="text-sm text-muted-foreground mb-4">
                   {h.district}, {h.state} &bull; {h.status}
+                  {h.centreType && (
+                    <span className="ml-2 inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      {h.centreType.toUpperCase()}
+                    </span>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-y-4 gap-x-2 text-sm border-t pt-4">
                   <div className="flex items-center space-x-2">

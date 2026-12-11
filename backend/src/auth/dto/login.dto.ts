@@ -1,11 +1,11 @@
-import { IsEmail, IsString, IsNotEmpty, MinLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsString, IsNotEmpty, MinLength, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
  * LoginDto — request body for POST /api/v1/auth/login
  *
- * Both fields are required. The ValidationPipe will reject requests
- * that are missing either field or have non-string values.
+ * Email and password are required. Optional hospitalId maps the session
+ * to the selected hospital/centre on the login screen.
  */
 export class LoginDto {
   @ApiProperty({
@@ -26,4 +26,12 @@ export class LoginDto {
   @IsNotEmpty()
   @MinLength(8, { message: 'password must be at least 8 characters' })
   password!: string;
+
+  @ApiPropertyOptional({
+    description: 'Selected Hospital / Centre UUID from the login dropdown',
+    example: 'aiish-hospital-seed-id-000000000001',
+  })
+  @IsOptional()
+  @IsString()
+  hospitalId?: string;
 }

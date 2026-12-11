@@ -17,6 +17,9 @@ const schema = z.object({
   contactPerson: z.string().optional(),
   contactPhone: z.string().optional(),
   primaryAudiologistId: z.string().optional(),
+  centreType: z.enum(['pocd', 'osc', 'nbs'], {
+    errorMap: () => ({ message: 'Centre type (POCD / OSC / NBS) is required' }),
+  }),
   status: z.enum(['active', 'inactive']),
 });
 
@@ -47,6 +50,7 @@ export function HospitalFormDialog({ isOpen, onClose, hospital }: HospitalFormDi
       contactPerson: hospital?.contactPerson ?? '',
       contactPhone: hospital?.contactPhone ?? '',
       primaryAudiologistId: hospital?.primaryAudiologistId ?? '',
+      centreType: hospital?.centreType ?? undefined,
       status: hospital?.status ?? 'active',
     },
   });
@@ -61,6 +65,7 @@ export function HospitalFormDialog({ isOpen, onClose, hospital }: HospitalFormDi
         contactPerson: hospital?.contactPerson ?? '',
         contactPhone: hospital?.contactPhone ?? '',
         primaryAudiologistId: hospital?.primaryAudiologistId ?? '',
+        centreType: hospital?.centreType ?? undefined,
         status: hospital?.status ?? 'active',
       });
       setState(hospital?.state ?? '');
@@ -177,6 +182,22 @@ export function HospitalFormDialog({ isOpen, onClose, hospital }: HospitalFormDi
           </div>
 
 
+
+          <div>
+            <label className="text-sm font-medium">Centre Type *</label>
+            <select
+              {...register('centreType')}
+              className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm mt-1"
+            >
+              <option value="">-- Select --</option>
+              <option value="pocd">POCD</option>
+              <option value="osc">OSC</option>
+              <option value="nbs">NBS</option>
+            </select>
+            {errors.centreType && (
+              <span className="text-xs text-destructive">{errors.centreType.message}</span>
+            )}
+          </div>
 
           <div>
             <label className="text-sm font-medium">Status</label>

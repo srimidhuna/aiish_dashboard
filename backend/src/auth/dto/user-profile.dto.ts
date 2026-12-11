@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
  * UserProfileDto — response body for GET /api/v1/auth/me
@@ -33,8 +33,21 @@ export class UserProfileDto {
   role!: string;
 
   @ApiProperty({
-    description: 'Hospital this user belongs to (UUID)',
+    description: 'Hospital this user/session belongs to (UUID)',
     example: 'aiish-hospital-seed-id-000000000001',
   })
   hospitalId!: string;
+
+  @ApiPropertyOptional({
+    description: 'Name of the hospital for this session',
+    example: 'Cheluvamba - KR Hospital (KRH)',
+  })
+  hospitalName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Centre category of the hospital (pocd, osc, nbs)',
+    enum: ['pocd', 'osc', 'nbs'],
+    example: 'pocd',
+  })
+  centreType?: string | null;
 }

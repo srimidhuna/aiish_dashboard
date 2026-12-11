@@ -59,3 +59,130 @@ export const analyticsService = {
     return data;
   },
 };
+
+export interface MF {
+  m: number;
+  f: number;
+}
+export interface ReportGroup<T> {
+  title: string;
+  rows: T[];
+}
+export interface MonthlyReport {
+  year: number;
+  month?: number;
+  label: string;
+  screening: ReportGroup<{ name: string; births: MF; screened: MF; referredEval: MF; referredPhone: MF }>[];
+  phoneFollowUp: ReportGroup<{ name: string; contacted: MF; normal: MF; mortality: MF; atRisk: MF }>[];
+  followUpResults: ReportGroup<{ name: string; normal: MF; hearing: MF; speech: MF; multiple: MF }>[];
+}
+
+export const monthlyReportService = {
+  get: async (year: number, month?: number): Promise<MonthlyReport> => {
+    const { data } = await apiClient.get('/dashboard/monthly-report', {
+      params: { year, ...(month ? { month } : {}) },
+    });
+    return data;
+  },
+  downloadDocx: async (year: number, month?: number): Promise<void> => {
+    const res = await apiClient.get('/dashboard/monthly-report/download', {
+      params: { year, ...(month ? { month } : {}) },
+      responseType: 'blob',
+    });
+    const url = URL.createObjectURL(res.data as Blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = month
+      ? `monthly-report-${year}-${String(month).padStart(2, '0')}.docx`
+      : `yearly-report-${year}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+};
+
+export interface FreqPct {
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface PassReferRow {
+  label: string;
+  pass: number;
+  refer: number;
+}
+
+export interface EarRow {
+  label: string;
+  pass: number;
+  refer: number;
+  cnt: number;
+  notDone: number;
+}
+
+export interface AnalyticsWorkbookData {
+  year: number;
+  month?: number;
+  label: string;
+  acrossCentres: FreqPct[];
+  age: FreqPct[];
+  ageTotal: number;
+  socioDemographic: {
+    overall: FreqPct[];
+    passRefer: Array<{ group: string; label: string; pass: number; refer: number }>;
+  };
+  hrr: {
+    overall: FreqPct[];
+    passRefer: PassReferRow[];
+    totalPass: number;
+    totalRefer: number;
+  };
+  separateHrr: {
+    consanguinity: PassReferRow[];
+    familyHistory: PassReferRow[];
+    summary: PassReferRow[];
+    prenatal: PassReferRow[];
+    natal: PassReferRow[];
+    postnatal: PassReferRow[];
+  };
+  earSpecific: {
+    oaeRight: FreqPct[];
+    oaeLeft: FreqPct[];
+    aabrRight: FreqPct[];
+    aabrLeft: FreqPct[];
+    oaeSummary: EarRow[];
+    aabrSummary: EarRow[];
+    totalScreened: number;
+  };
+  followupType: {
+    types: FreqPct[];
+    outcomes: FreqPct[];
+  };
+  hrrRefer: Array<{ label: string; refer: number; highlight?: boolean }>;
+}
+
+export const analyticsWorkbookService = {
+  get: async (year: number, month?: number): Promise<AnalyticsWorkbookData> => {
+    const { data } = await apiClient.get('/dashboard/analytics-workbook', {
+      params: { year, ...(month ? { month } : {}) },
+    });
+    return data;
+  },
+  downloadXlsx: async (year: number, month?: number): Promise<void> => {
+    const res = await apiClient.get('/dashboard/analytics-workbook/download', {
+      params: { year, ...(month ? { month } : {}) },
+      responseType: 'blob',
+    });
+    const url = URL.createObjectURL(res.data as Blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const suffix = month ? `${year}-${String(month).padStart(2, '0')}` : `${year}`;
+    a.download = `aiish-analytics-${suffix}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+};

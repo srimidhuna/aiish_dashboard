@@ -16,6 +16,7 @@ export type EducationLevel =
   'illiterate' | 'primary' | 'high_school' | 'graduate_and_above' | 'others';
 export type Religion = 'hindu' | 'muslim' | 'christian' | 'others';
 export type HospitalStatus = 'active' | 'inactive';
+export type CentreType = 'pocd' | 'osc' | 'nbs';
 export type BabyStatus =
   'draft' | 'completed' | 'follow_up_required' | 'under_evaluation' | 'under_treatment' | 'closed';
 
@@ -46,6 +47,7 @@ export interface Hospital {
   address?: string;
   contactPerson?: string;
   contactPhone?: string;
+  centreType?: CentreType;
   status: HospitalStatus;
   primaryAudiologistId?: string;
   primaryAudiologist?: Audiologist;
@@ -63,6 +65,8 @@ export interface User {
   email: string;
   role: Role;
   hospitalId?: string;
+  hospitalName?: string;
+  centreType?: CentreType | null;
   audiologistId?: string;
 }
 

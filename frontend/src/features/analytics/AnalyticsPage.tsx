@@ -8,6 +8,9 @@ import { PerformanceBarChart } from '../../components/shared/charts/PerformanceB
 import { LocationFilter, type LocationFilterValue } from '../../components/shared/LocationFilter';
 import { RESULT_COLORS, URBAN_COLORS } from '../../lib/chartColors';
 
+import { MonthlyReportCard } from './MonthlyReportCard';
+import { AnalyticsWorkbookCard } from './AnalyticsWorkbookCard';
+
 export default function AnalyticsPage() {
   const [location, setLocation] = useState<LocationFilterValue>({});
 
@@ -70,6 +73,10 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AnalyticsWorkbookCard />
+
+      <MonthlyReportCard />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
@@ -51,12 +51,30 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
+    // Resolve the hospital for this session (either selected at login or user's default)
+    let sessionHospitalId = user.hospitalId;
+    if (dto.hospitalId) {
+      const selectedHospital = await this.prisma.hospital.findFirst({
+        where: { id: dto.hospitalId, status: 'active' },
+        select: { id: true, name: true, centreType: true },
+      });
+      if (!selectedHospital) {
+        throw new BadRequestException('Selected hospital is invalid or inactive.');
+      }
+      sessionHospitalId = selectedHospital.id;
+    }
+
+    const sessionHospital = await this.prisma.hospital.findUnique({
+      where: { id: sessionHospitalId },
+      select: { id: true, name: true, centreType: true },
+    });
+
     // Build JWT payload
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
       role: user.role,
-      hospitalId: user.hospitalId,
+      hospitalId: sessionHospitalId,
     };
 
     // Sign the token — never log the resulting token
@@ -91,8 +109,21 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role,
-      hospitalId: user.hospitalId,
+      hospitalId: sessionHospitalId,
+      hospitalName: sessionHospital?.name,
+      centreType: sessionHospital?.centreType ?? null,
     };
+  }
+
+  /**
+   * Lists active hospitals (id, name, centreType) for the login page dropdown.
+   */
+  async listPublicHospitals() {
+    return this.prisma.hospital.findMany({
+      where: { status: 'active' },
+      select: { id: true, name: true, centreType: true },
+      orderBy: { name: 'asc' },
+    });
   }
 
   /**
@@ -114,7 +145,7 @@ export class AuthService {
    *
    * Never returns passwordHash.
    */
-  async getProfile(userId: string): Promise<UserProfileDto> {
+  async getProfile(userId: string, sessionHospitalId?: string): Promise<UserProfileDto> {
     const user = await this.prisma.user.findFirst({
       where: {
         id: userId,
@@ -133,7 +164,18 @@ export class AuthService {
       throw new UnauthorizedException('User account not found or has been deactivated.');
     }
 
-    return user;
+    const effectiveHospitalId = sessionHospitalId ?? user.hospitalId;
+    const hospital = await this.prisma.hospital.findUnique({
+      where: { id: effectiveHospitalId },
+      select: { name: true, centreType: true },
+    });
+
+    return {
+      ...user,
+      hospitalId: effectiveHospitalId,
+      hospitalName: hospital?.name,
+      centreType: hospital?.centreType ?? null,
+    };
   }
 
   /**

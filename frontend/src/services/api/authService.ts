@@ -1,5 +1,5 @@
 import { apiClient } from '../apiClient';
-import type { User } from '../../types';
+import type { CentreType, User } from '../../types';
 
 interface BackendUserProfile {
   id: string;
@@ -7,6 +7,14 @@ interface BackendUserProfile {
   fullName: string;
   role: string;
   hospitalId: string;
+  hospitalName?: string;
+  centreType?: CentreType | null;
+}
+
+export interface LoginHospitalOption {
+  id: string;
+  name: string;
+  centreType: CentreType | null;
 }
 
 function mapUser(u: BackendUserProfile): User {
@@ -16,12 +24,22 @@ function mapUser(u: BackendUserProfile): User {
     email: u.email,
     role: u.role as User['role'],
     hospitalId: u.hospitalId,
+    hospitalName: u.hospitalName,
+    centreType: u.centreType ?? null,
   };
 }
 
 export const authService = {
-  login: async (email: string, password: string): Promise<User> => {
-    const { data } = await apiClient.post<BackendUserProfile>('/auth/login', { email, password });
+  listHospitals: async (): Promise<LoginHospitalOption[]> => {
+    const { data } = await apiClient.get<LoginHospitalOption[]>('/auth/hospitals');
+    return data;
+  },
+  login: async (email: string, password: string, hospitalId?: string): Promise<User> => {
+    const { data } = await apiClient.post<BackendUserProfile>('/auth/login', {
+      email,
+      password,
+      ...(hospitalId ? { hospitalId } : {}),
+    });
     return mapUser(data);
   },
   logout: async (): Promise<void> => {

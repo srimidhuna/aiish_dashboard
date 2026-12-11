@@ -1,5 +1,5 @@
 import { apiClient } from '../apiClient';
-import type { Hospital, HospitalStatus } from '../../types';
+import type { Hospital, HospitalStatus, CentreType } from '../../types';
 import { mapHospitalRecord } from './mappers';
 
 export interface HospitalFilters {
@@ -15,6 +15,7 @@ export interface HospitalPayload {
   contactPerson?: string;
   contactPhone?: string;
   primaryAudiologistId?: string;
+  centreType?: CentreType;
   status?: HospitalStatus;
 }
 

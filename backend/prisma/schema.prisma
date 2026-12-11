@@ -37,6 +37,7 @@ model Hospital {
   contactPerson        String?        @map("contact_person")
   contactPhone         String?        @map("contact_phone")
   primaryAudiologistId String?        @map("primary_audiologist_id")
+  centreType           CentreType?    @map("centre_type")
   status               HospitalStatus @default(active)
   babies               Baby[]
   district             District       @relation(fields: [districtId], references: [id])
@@ -410,6 +411,13 @@ enum Religion {
 enum HospitalStatus {
   active
   inactive
+}
+
+/// Hospital centre category for reporting (POCD / OSC / NBS)
+enum CentreType {
+  pocd
+  osc
+  nbs
 }
 
 /// Workflow status of a single Screening record (draft in progress, scheduled/due, completed)

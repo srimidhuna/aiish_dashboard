@@ -7,7 +7,7 @@ interface AuthContextType {
   isLoading: boolean;
   nbsCentre: string;
   setNbsCentre: (val: string) => void;
-  login: (email: string, pass: string, nbsCentre?: string) => Promise<void>;
+  login: (email: string, pass: string, hospitalId?: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -21,13 +21,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [nbsCentre, setNbsCentre] = useState(() => localStorage.getItem('nbs_centre') || '');
   const [isLoading, _setIsLoading] = useState(false);
 
-  const login = async (email: string, pass: string, nbsCentreVal?: string) => {
-    const res = await authService.login(email, pass);
+  const login = async (email: string, pass: string, hospitalId?: string) => {
+    const res = await authService.login(email, pass, hospitalId);
     setUser(res);
     localStorage.setItem('auth_user', JSON.stringify(res));
-    if (nbsCentreVal) {
-      setNbsCentre(nbsCentreVal);
-      localStorage.setItem('nbs_centre', nbsCentreVal);
+    const centreDisplay = res.hospitalName || '';
+    if (centreDisplay) {
+      setNbsCentre(centreDisplay);
+      localStorage.setItem('nbs_centre', centreDisplay);
     }
   };
 

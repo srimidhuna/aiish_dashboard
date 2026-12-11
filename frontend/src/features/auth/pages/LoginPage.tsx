@@ -1,7 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../../hooks/useAuth';
+import { authService } from '../../../services/api';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/Button';
@@ -10,7 +12,7 @@ import { Eye, EyeOff } from 'lucide-react';
 const schema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
-  nbsCentre: z.string().min(1, 'Out Reach Service / NBS Centre is required'),
+  hospitalId: z.string().min(1, 'Out Reach Service / NBS Centre is required'),
 });
 
 export function LoginPage() {
@@ -19,13 +21,18 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
+  const { data: hospitals = [], isLoading: hospitalsLoading } = useQuery({
+    queryKey: ['auth', 'hospitals'],
+    queryFn: () => authService.listHospitals(),
+  });
+
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { email: '', password: '', nbsCentre: '' },
+    defaultValues: { email: '', password: '', hospitalId: '' },
   });
 
   if (user) return <Navigate to="/dashboard" replace />;
@@ -33,7 +40,7 @@ export function LoginPage() {
   const onSubmit = async (data: z.infer<typeof schema>) => {
     try {
       setError('');
-      await login(data.email, data.password, data.nbsCentre);
+      await login(data.email, data.password, data.hospitalId);
       navigate('/dashboard');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -89,13 +96,23 @@ export function LoginPage() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Out Reach Service / NBS Centre *</label>
-            <input
-              {...register('nbsCentre')}
-              autoComplete="off"
+            <select
+              {...register('hospitalId')}
+              disabled={hospitalsLoading}
               className="w-full p-2 rounded-md border border-input bg-background focus:ring-2 focus:ring-primary outline-none"
-            />
-            {errors.nbsCentre && (
-              <p className="text-destructive text-xs mt-1">{errors.nbsCentre.message as string}</p>
+            >
+              <option value="">
+                {hospitalsLoading ? 'Loading centres...' : '-- Select Hospital / Centre --'}
+              </option>
+              {hospitals.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                  {h.centreType ? ` (${h.centreType.toUpperCase()})` : ''}
+                </option>
+              ))}
+            </select>
+            {errors.hospitalId && (
+              <p className="text-destructive text-xs mt-1">{errors.hospitalId.message as string}</p>
             )}
           </div>
           <Button type="submit" disabled={isSubmitting} className="w-full">

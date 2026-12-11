@@ -218,6 +218,7 @@ export function mapHospitalRecord(h: any): Hospital {
     address: h.address ?? undefined,
     contactPerson: h.contactPerson ?? undefined,
     contactPhone: h.contactPhone ?? undefined,
+    centreType: h.centreType ?? undefined,
     status: h.status,
     primaryAudiologistId: h.primaryAudiologistId ?? undefined,
     primaryAudiologist: h.primaryAudiologist

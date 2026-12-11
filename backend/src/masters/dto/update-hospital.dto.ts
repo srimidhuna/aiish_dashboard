@@ -36,6 +36,11 @@ export class UpdateHospitalDto {
   @IsString()
   primaryAudiologistId?: string;
 
+  @ApiPropertyOptional({ enum: ['pocd', 'osc', 'nbs'] })
+  @IsOptional()
+  @IsIn(['pocd', 'osc', 'nbs'])
+  centreType?: 'pocd' | 'osc' | 'nbs';
+
   @ApiPropertyOptional({ enum: ['active', 'inactive'] })
   @IsOptional()
   @IsIn(['active', 'inactive'])
