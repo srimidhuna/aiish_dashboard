@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { CreateFollowUpDto } from '@/follow-up/dto/create-follow-up.dto';
@@ -68,6 +68,19 @@ export class FollowUpService {
 
   async create(dto: CreateFollowUpDto, providerId: string, createdById: string) {
     const { recommendationTypeIds, ...rest } = dto;
+
+    const existingOpen = await this.prisma.followUp.findFirst({
+      where: {
+        babyId: dto.babyId,
+        followUpType: dto.followUpType as Prisma.FollowUpWhereInput["followUpType"],
+        status: { in: ['scheduled', 'rescheduled'] },
+      },
+    });
+    if (existingOpen) {
+      throw new ConflictException(
+        `This child already has an open ${dto.followUpType} follow-up scheduled for ${existingOpen.scheduledDate.toLocaleDateString()}. Complete or reschedule it instead of creating a duplicate.`,
+      );
+    }
 
     const followUp = await this.prisma.followUp.create({
       data: {

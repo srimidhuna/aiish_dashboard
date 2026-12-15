@@ -16,6 +16,28 @@ interface ChildDetailsDialogProps {
   child: Child | null;
 }
 
+const HEARING_LOSS_DEGREES = [
+  'Normal',
+  'Minimal',
+  'Minimal to mild',
+  'Mild',
+  'Mild to moderate',
+  'Moderate',
+  'Moderate to moderately severe',
+  'Severe',
+  'Severe to profound',
+  'Profound',
+];
+const HEARING_LOSS_TYPES = ['Sensorineural', 'Conductive', 'Mixed', 'ANSD', 'AMD'];
+const EAR_NOTE_PREFIXES = [
+  'Right Ear Degree of Hearing Loss: ',
+  'Right Ear Type of Hearing Loss: ',
+  'Left Ear Degree of Hearing Loss: ',
+  'Left Ear Type of Hearing Loss: ',
+];
+const selectClass =
+  'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary';
+
 export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialogProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -24,6 +46,10 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
   const [recommendationTypeIds, setRecommendationTypeIds] = useState<string[]>([]);
   const [recommendationOther, setRecommendationOther] = useState('');
   const [testedBy, setTestedBy] = useState('');
+  const [rightDegree, setRightDegree] = useState('');
+  const [rightType, setRightType] = useState('');
+  const [leftDegree, setLeftDegree] = useState('');
+  const [leftType, setLeftType] = useState('');
 
   const { data: pastScreenings } = useQuery({
     queryKey: ['screenings', 'history', child?.id],
@@ -63,6 +89,15 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
     const otherLine = lines.find((l) => l.startsWith('Other Recommendations: '));
     const testedLine = lines.find((l) => l.startsWith('Tested by: '));
 
+    const getVal = (prefix: string) => {
+      const l = lines.find((x) => x.startsWith(prefix));
+      return l ? l.replace(prefix, '').trim() : '';
+    };
+    setRightDegree(getVal(EAR_NOTE_PREFIXES[0]));
+    setRightType(getVal(EAR_NOTE_PREFIXES[1]));
+    setLeftDegree(getVal(EAR_NOTE_PREFIXES[2]));
+    setLeftType(getVal(EAR_NOTE_PREFIXES[3]));
+
     setRecommendationOther(otherLine ? otherLine.replace('Other Recommendations: ', '').trim() : '');
     if (testedLine) {
       setTestedBy(testedLine.replace('Tested by: ', '').trim());
@@ -85,12 +120,21 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
       if (!latestFollowUp) return;
       const baseNotesLines = (latestFollowUp.notes || '')
         .split('\n')
-        .filter((l) => !l.startsWith('Other Recommendations: ') && !l.startsWith('Tested by: '))
+        .filter(
+          (l) =>
+            !l.startsWith('Other Recommendations: ') &&
+            !l.startsWith('Tested by: ') &&
+            !EAR_NOTE_PREFIXES.some((p) => l.startsWith(p)),
+        )
         .filter((l, i, arr) => !(l === '' && i === arr.length - 1));
 
       if (recommendationOther.trim()) {
         baseNotesLines.push(`Other Recommendations: ${recommendationOther.trim()}`);
       }
+      const earValues = [rightDegree, rightType, leftDegree, leftType];
+      EAR_NOTE_PREFIXES.forEach((prefix, i) => {
+        if (earValues[i]) baseNotesLines.push(`${prefix}${earValues[i]}`);
+      });
       if (testedBy) {
         baseNotesLines.push(`Tested by: ${testedBy}`);
       }
@@ -310,6 +354,42 @@ export function ChildDetailsDialog({ isOpen, onClose, child }: ChildDetailsDialo
                     placeholder="Enter diagnosis for left ear"
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Degree of Hearing Loss : Right Ear</label>
+                  <select value={rightDegree} onChange={(e) => setRightDegree(e.target.value)} className={selectClass}>
+                    <option value="">-- Select Degree --</option>
+                    {HEARING_LOSS_DEGREES.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Degree of Hearing Loss : Left Ear</label>
+                  <select value={leftDegree} onChange={(e) => setLeftDegree(e.target.value)} className={selectClass}>
+                    <option value="">-- Select Degree --</option>
+                    {HEARING_LOSS_DEGREES.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Type of Hearing Loss : Right Ear</label>
+                  <select value={rightType} onChange={(e) => setRightType(e.target.value)} className={selectClass}>
+                    <option value="">-- Select Type --</option>
+                    {HEARING_LOSS_TYPES.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Type of Hearing Loss : Left Ear</label>
+                  <select value={leftType} onChange={(e) => setLeftType(e.target.value)} className={selectClass}>
+                    <option value="">-- Select Type --</option>
+                    {HEARING_LOSS_TYPES.map((o) => (
+                      <option key={o} value={o}>{o}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { toast } from 'sonner';
+import { PocdReportFooter, PocdReportHeader } from './PocdReportSections';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -542,9 +543,17 @@ export function MonthlyReportCard() {
           <Skeleton className="h-[300px] w-full" />
         ) : (
           <>
+            <PocdReportHeader
+              title={
+                month
+                  ? `MONTHLY REPORT – ${MONTHS[month - 1].toUpperCase()} ${year}`
+                  : `YEARLY REPORT – ${year}`
+              }
+            />
             <ScreeningPdfTable groups={data.screening} />
             <PhoneFollowUpPdfTable groups={data.phoneFollowUp} />
             <FollowUpResultsPdfTable groups={data.followUpResults} />
+            <PocdReportFooter />
           </>
         )}
       </CardContent>

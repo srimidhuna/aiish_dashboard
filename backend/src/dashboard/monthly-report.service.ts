@@ -15,6 +15,10 @@ import {
   WidthType,
 } from 'docx';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import {
+  buildExtensionTailAndClosing,
+  buildHeaderAndAcademicResearch,
+} from '@/dashboard/pocd-report-sections';
 
 type Gender = 'M' | 'F';
 
@@ -488,16 +492,16 @@ export class MonthlyReportService {
       resTableRows.push(makeGrandTotal(resAll, resCols));
     }
 
+    const reportTitle = r.month
+      ? `MONTHLY REPORT – ${MONTHS[r.month - 1].toUpperCase()} ${r.year}`
+      : `YEARLY REPORT – ${r.year}`;
+
     const doc = new Document({
       sections: [
         {
           properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
           children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              heading: HeadingLevel.HEADING_1,
-              children: [new TextRun({ text: `Monthly Report — ${r.label}`, bold: true, font: 'Times New Roman' })],
-            }),
+            ...buildHeaderAndAcademicResearch(reportTitle),
             pText('A)      Newborn/ Infant Screening'),
             new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: scrTableRows }),
             pText('*They are screening high risk babies', { before: 100, after: 40 }),
@@ -507,6 +511,7 @@ export class MonthlyReportService {
             pText('**Data not received', { before: 100, after: 160 }),
             pText('Details of the results of follow-up evaluation'),
             new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: resTableRows }),
+            ...buildExtensionTailAndClosing(),
           ],
         },
       ],
