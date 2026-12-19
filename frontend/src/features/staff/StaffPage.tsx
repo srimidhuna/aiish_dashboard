@@ -64,9 +64,7 @@ const baseSchema = z.object({
 const createSchema = baseSchema.extend({
   password: z
     .string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[A-Z]/, 'Must contain an uppercase letter')
-    .regex(/[0-9]/, 'Must contain a number'),
+    .min(4, 'Password must be at least 4 characters'),
   confirmPassword: z.string().min(1, 'Please confirm the password'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Passwords do not match',
@@ -78,14 +76,12 @@ const editSchema = baseSchema.extend({
   confirmPassword: z.string().optional(),
 }).refine((data) => {
   if (data.password && data.password.length > 0) {
-    if (data.password.length < 8) return false;
-    if (!/[A-Z]/.test(data.password)) return false;
-    if (!/[0-9]/.test(data.password)) return false;
+    if (data.password.length < 4) return false;
     return data.password === data.confirmPassword;
   }
   return true;
 }, {
-  message: 'Invalid password or passwords do not match',
+  message: 'Password must be at least 4 characters and match confirmation',
   path: ['confirmPassword'],
 });
 
@@ -424,7 +420,7 @@ function StaffRegistrationModal({ open, onClose, staffToEdit }: { open: boolean;
                     <Input
                       type={showPassword ? 'text' : 'password'}
                       {...register('password')}
-                      placeholder="Min. 8 chars, 1 uppercase, 1 number"
+                      placeholder="Min. 4 characters (e.g. 4 digits)"
                       className={cn('pr-10', errors.password && 'border-destructive')}
                       autoComplete="new-password"
                     />

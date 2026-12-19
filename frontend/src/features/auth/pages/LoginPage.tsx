@@ -11,7 +11,7 @@ import { Eye, EyeOff } from 'lucide-react';
 
 const schema = z.object({
   email: z.string().email(),
-  password: z.string().min(6),
+  password: z.string().min(4, 'Password must be at least 4 characters'),
   hospitalId: z.string().min(1, 'Out Reach Service / NBS Centre is required'),
 });
 

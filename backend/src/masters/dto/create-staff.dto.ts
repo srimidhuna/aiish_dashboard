@@ -88,12 +88,12 @@ export class CreateStaffDto {
   address?: string;
 
   @ApiProperty({
-    example: 'StrongP@ss1',
-    description: 'Login password for the staff member (min 8 characters). Stored as a bcrypt hash — never plain text.',
-    minLength: 8,
+    example: '1234',
+    description: 'Login password for the staff member (min 4 characters). Stored as a bcrypt hash — never plain text.',
+    minLength: 4,
   })
   @IsString()
   @IsNotEmpty()
-  @MinLength(8, { message: 'password must be at least 8 characters' })
+  @MinLength(4, { message: 'password must be at least 4 characters' })
   password!: string;
 }

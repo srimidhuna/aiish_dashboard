@@ -18,13 +18,13 @@ export class LoginDto {
   email!: string;
 
   @ApiProperty({
-    description: 'Account password (minimum 8 characters)',
-    example: 'Audiologist@123',
-    minLength: 8,
+    description: 'Account password (minimum 4 characters)',
+    example: '1234',
+    minLength: 4,
   })
   @IsString()
   @IsNotEmpty()
-  @MinLength(8, { message: 'password must be at least 8 characters' })
+  @MinLength(4, { message: 'password must be at least 4 characters' })
   password!: string;
 
   @ApiPropertyOptional({
