@@ -494,12 +494,26 @@ function FollowUpResultsPdfTable({ groups }: { groups: ReportGroup<ResultRow>[] 
 export function MonthlyReportCard() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState<number | undefined>(now.getMonth() + 1);
+  const [period, setPeriod] = useState<string>(String(now.getMonth() + 1));
+  const [startDate, setStartDate] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
+  );
+  const [endDate, setEndDate] = useState(now.toISOString().slice(0, 10));
   const [downloading, setDownloading] = useState(false);
 
+  const isCustom = period === 'custom';
+  const month = period === '' || isCustom ? undefined : Number(period);
+
   const { data, isLoading } = useQuery({
-    queryKey: ['monthly-report', year, month],
-    queryFn: () => monthlyReportService.get(year, month),
+    queryKey: ['monthly-report', year, period, isCustom ? startDate : '', isCustom ? endDate : ''],
+    queryFn: () =>
+      monthlyReportService.get(
+        year,
+        month,
+        isCustom ? startDate : undefined,
+        isCustom ? endDate : undefined,
+      ),
+    enabled: !isCustom || (Boolean(startDate) && Boolean(endDate) && startDate <= endDate),
   });
 
   const years = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
@@ -508,7 +522,12 @@ export function MonthlyReportCard() {
   const download = async () => {
     setDownloading(true);
     try {
-      await monthlyReportService.downloadDocx(year, month);
+      await monthlyReportService.downloadDocx(
+        year,
+        month,
+        isCustom ? startDate : undefined,
+        isCustom ? endDate : undefined,
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to download .docx report.');
     } finally {
@@ -519,20 +538,50 @@ export function MonthlyReportCard() {
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-        <CardTitle>{month ? 'Monthly Report' : `Yearly Report — ${year}`}</CardTitle>
+        <CardTitle>
+          {isCustom
+            ? `Report (${startDate} to ${endDate})`
+            : month
+              ? 'Monthly Report'
+              : `Yearly Report — ${year}`}
+        </CardTitle>
         <div className="flex flex-wrap items-center gap-2">
           <select
             className={selectCls}
-            value={month ?? ''}
-            onChange={(e) => setMonth(e.target.value ? Number(e.target.value) : undefined)}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
           >
             <option value="">All Months (Whole Year)</option>
-            {MONTHS.map((m, i) => (<option key={m} value={i + 1}>{m}</option>))}
+            <option value="custom">Custom Duration</option>
+            {MONTHS.map((m, i) => (<option key={m} value={String(i + 1)}>{m}</option>))}
           </select>
-          <select className={selectCls} value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {years.map((y) => (<option key={y} value={y}>{y}</option>))}
-          </select>
-          <Button onClick={download} disabled={downloading || isLoading}>
+          {isCustom ? (
+            <>
+              <input
+                type="date"
+                className={selectCls}
+                value={startDate}
+                max={endDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+              <span className="text-xs text-muted-foreground">to</span>
+              <input
+                type="date"
+                className={selectCls}
+                value={endDate}
+                min={startDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </>
+          ) : (
+            <select className={selectCls} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+              {years.map((y) => (<option key={y} value={y}>{y}</option>))}
+            </select>
+          )}
+          <Button
+            onClick={download}
+            disabled={downloading || isLoading || (isCustom && (!startDate || !endDate || startDate > endDate))}
+          >
             <Download className="mr-2 h-4 w-4" />
             {downloading ? 'Preparing…' : 'Download .docx'}
           </Button>
@@ -545,9 +594,11 @@ export function MonthlyReportCard() {
           <>
             <PocdReportHeader
               title={
-                month
-                  ? `MONTHLY REPORT – ${MONTHS[month - 1].toUpperCase()} ${year}`
-                  : `YEARLY REPORT – ${year}`
+                isCustom
+                  ? `REPORT – ${startDate} TO ${endDate}`
+                  : month
+                    ? `MONTHLY REPORT – ${MONTHS[month - 1].toUpperCase()} ${year}`
+                    : `YEARLY REPORT – ${year}`
               }
             />
             <ScreeningPdfTable groups={data.screening} />

@@ -475,13 +475,27 @@ function SheetView({ sheet, d }: { sheet: SheetId; d: AnalyticsWorkbookData }) {
 export function AnalyticsWorkbookCard() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState<number | undefined>(now.getMonth() + 1);
+  const [period, setPeriod] = useState<string>(String(now.getMonth() + 1));
+  const [startDate, setStartDate] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
+  );
+  const [endDate, setEndDate] = useState(now.toISOString().slice(0, 10));
   const [activeSheet, setActiveSheet] = useState<SheetId>('acrossCentres');
   const [downloading, setDownloading] = useState(false);
 
+  const isCustom = period === 'custom';
+  const month = period === '' || isCustom ? undefined : Number(period);
+
   const { data, isLoading } = useQuery({
-    queryKey: ['analytics-workbook', year, month],
-    queryFn: () => analyticsWorkbookService.get(year, month),
+    queryKey: ['analytics-workbook', year, period, isCustom ? startDate : '', isCustom ? endDate : ''],
+    queryFn: () =>
+      analyticsWorkbookService.get(
+        year,
+        month,
+        isCustom ? startDate : undefined,
+        isCustom ? endDate : undefined,
+      ),
+    enabled: !isCustom || (Boolean(startDate) && Boolean(endDate) && startDate <= endDate),
   });
 
   const years = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
@@ -490,7 +504,12 @@ export function AnalyticsWorkbookCard() {
   const download = async () => {
     setDownloading(true);
     try {
-      await analyticsWorkbookService.downloadXlsx(year, month);
+      await analyticsWorkbookService.downloadXlsx(
+        year,
+        month,
+        isCustom ? startDate : undefined,
+        isCustom ? endDate : undefined,
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to download .xlsx report.');
     } finally {
@@ -505,24 +524,48 @@ export function AnalyticsWorkbookCard() {
         <div className="flex flex-wrap items-center gap-2">
           <select
             className={selectCls}
-            value={month ?? ''}
-            onChange={(e) => setMonth(e.target.value ? Number(e.target.value) : undefined)}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
           >
             <option value="">All Months (Yearly)</option>
+            <option value="custom">Custom Duration</option>
             {MONTHS.map((m, i) => (
-              <option key={m} value={i + 1}>
+              <option key={m} value={String(i + 1)}>
                 {m}
               </option>
             ))}
           </select>
-          <select className={selectCls} value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-          <Button onClick={download} disabled={downloading || isLoading}>
+          {isCustom ? (
+            <>
+              <input
+                type="date"
+                className={selectCls}
+                value={startDate}
+                max={endDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+              <span className="text-xs text-muted-foreground">to</span>
+              <input
+                type="date"
+                className={selectCls}
+                value={endDate}
+                min={startDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </>
+          ) : (
+            <select className={selectCls} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button
+            onClick={download}
+            disabled={downloading || isLoading || (isCustom && (!startDate || !endDate || startDate > endDate))}
+          >
             <FileSpreadsheet className="mr-2 h-4 w-4" />
             {downloading ? 'Generating…' : 'Download .xlsx'}
           </Button>

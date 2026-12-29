@@ -27,8 +27,13 @@ export class DashboardController {
 
   @Get('analytics-workbook')
   @ApiOperation({ summary: '8-sheet analytics workbook data (JSON preview)' })
-  getAnalyticsWorkbook(@Query('year') year?: string, @Query('month') month?: string) {
-    return this.analyticsWorkbook.build(year, month);
+  getAnalyticsWorkbook(
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.analyticsWorkbook.build(year, month, startDate, endDate);
   }
 
   @Get('analytics-workbook/download')
@@ -37,8 +42,10 @@ export class DashboardController {
     @Res() res: Response,
     @Query('year') year?: string,
     @Query('month') month?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    const { buffer, filename } = await this.analyticsWorkbook.buildXlsx(year, month);
+    const { buffer, filename } = await this.analyticsWorkbook.buildXlsx(year, month, startDate, endDate);
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -49,8 +56,13 @@ export class DashboardController {
 
   @Get('monthly-report')
   @ApiOperation({ summary: 'Month-wise screening report (JSON preview)' })
-  getMonthlyReport(@Query('year') year?: string, @Query('month') month?: string) {
-    return this.monthlyReport.build(year, month);
+  getMonthlyReport(
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.monthlyReport.build(year, month, startDate, endDate);
   }
 
   @Get('monthly-report/download')
@@ -59,8 +71,10 @@ export class DashboardController {
     @Res() res: Response,
     @Query('year') year?: string,
     @Query('month') month?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    const { buffer, filename } = await this.monthlyReport.buildDocx(year, month);
+    const { buffer, filename } = await this.monthlyReport.buildDocx(year, month, startDate, endDate);
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'Content-Disposition': `attachment; filename="${filename}"`,

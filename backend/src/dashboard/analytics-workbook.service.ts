@@ -27,6 +27,8 @@ export interface EarRow {
 export interface AnalyticsWorkbookData {
   year: number;
   month?: number;
+  startDate?: string;
+  endDate?: string;
   label: string;
   acrossCentres: FreqPct[];
   age: FreqPct[];
@@ -97,17 +99,36 @@ export class AnalyticsWorkbookService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async build(yearStr?: string, monthStr?: string): Promise<AnalyticsWorkbookData> {
+  async build(
+    yearStr?: string,
+    monthStr?: string,
+    startDateStr?: string,
+    endDateStr?: string,
+  ): Promise<AnalyticsWorkbookData> {
     const now = new Date();
-    const year = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
-    const month = monthStr ? parseInt(monthStr, 10) : undefined;
-    if (isNaN(year) || (month !== undefined && (isNaN(month) || month < 1 || month > 12))) {
-      throw new BadRequestException('Invalid year or month.');
-    }
+    let year = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
+    let month = monthStr ? parseInt(monthStr, 10) : undefined;
+    let gte: Date;
+    let lte: Date;
+    let label: string;
 
-    const gte = month ? new Date(year, month - 1, 1, 0, 0, 0, 0) : new Date(year, 0, 1, 0, 0, 0, 0);
-    const lte = month ? new Date(year, month, 0, 23, 59, 59, 999) : new Date(year, 11, 31, 23, 59, 59, 999);
-    const label = month ? `${MONTHS[month - 1]} ${year}` : `${year}`;
+    if (startDateStr && endDateStr) {
+      gte = new Date(`${startDateStr}T00:00:00.000`);
+      lte = new Date(`${endDateStr}T23:59:59.999`);
+      if (isNaN(gte.getTime()) || isNaN(lte.getTime()) || gte > lte) {
+        throw new BadRequestException('Invalid custom date range.');
+      }
+      year = gte.getFullYear();
+      month = undefined;
+      label = `${startDateStr} to ${endDateStr}`;
+    } else {
+      if (isNaN(year) || (month !== undefined && (isNaN(month) || month < 1 || month > 12))) {
+        throw new BadRequestException('Invalid year or month.');
+      }
+      gte = month ? new Date(year, month - 1, 1, 0, 0, 0, 0) : new Date(year, 0, 1, 0, 0, 0, 0);
+      lte = month ? new Date(year, month, 0, 23, 59, 59, 999) : new Date(year, 11, 31, 23, 59, 59, 999);
+      label = month ? `${MONTHS[month - 1]} ${year}` : `${year}`;
+    }
 
     const [babies, riskCategories] = await Promise.all([
       this.prisma.baby.findMany({
@@ -366,6 +387,8 @@ export class AnalyticsWorkbookService {
     return {
       year,
       month,
+      startDate: startDateStr,
+      endDate: endDateStr,
       label,
       acrossCentres,
       age,
@@ -437,9 +460,19 @@ export class AnalyticsWorkbookService {
     });
   }
 
-  async buildXlsx(yearStr?: string, monthStr?: string): Promise<{ buffer: Buffer; filename: string }> {
-    const d = await this.build(yearStr, monthStr);
-    const suffix = d.month ? `${d.year}-${String(d.month).padStart(2, '0')}` : `${d.year}`;
+  async buildXlsx(
+    yearStr?: string,
+    monthStr?: string,
+    startDateStr?: string,
+    endDateStr?: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const d = await this.build(yearStr, monthStr, startDateStr, endDateStr);
+    const suffix =
+      d.startDate && d.endDate
+        ? `${d.startDate}-to-${d.endDate}`
+        : d.month
+          ? `${d.year}-${String(d.month).padStart(2, '0')}`
+          : `${d.year}`;
     const filename = `aiish-analytics-${suffix}.xlsx`;
 
     try {

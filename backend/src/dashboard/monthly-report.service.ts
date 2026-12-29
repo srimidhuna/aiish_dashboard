@@ -60,6 +60,8 @@ export interface ReportGroup<T> {
 export interface MonthlyReport {
   year: number;
   month?: number;
+  startDate?: string;
+  endDate?: string;
   label: string;
   screening: ReportGroup<ScreeningRow>[];
   phoneFollowUp: ReportGroup<PhoneRow>[];
@@ -118,15 +120,36 @@ function classifyDiagnosis(
 export class MonthlyReportService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async build(yearStr?: string, monthStr?: string): Promise<MonthlyReport> {
+  async build(
+    yearStr?: string,
+    monthStr?: string,
+    startDateStr?: string,
+    endDateStr?: string,
+  ): Promise<MonthlyReport> {
     const now = new Date();
-    const year = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
-    const month = monthStr ? parseInt(monthStr, 10) : undefined;
-    if (isNaN(year) || (month !== undefined && (isNaN(month) || month < 1 || month > 12))) {
-      throw new BadRequestException('Invalid year or month.');
+    let year = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
+    let month = monthStr ? parseInt(monthStr, 10) : undefined;
+    let gte: Date;
+    let lte: Date;
+    let label: string;
+
+    if (startDateStr && endDateStr) {
+      gte = new Date(`${startDateStr}T00:00:00.000`);
+      lte = new Date(`${endDateStr}T23:59:59.999`);
+      if (isNaN(gte.getTime()) || isNaN(lte.getTime()) || gte > lte) {
+        throw new BadRequestException('Invalid custom date range.');
+      }
+      year = gte.getFullYear();
+      month = undefined;
+      label = `${startDateStr} to ${endDateStr}`;
+    } else {
+      if (isNaN(year) || (month !== undefined && (isNaN(month) || month < 1 || month > 12))) {
+        throw new BadRequestException('Invalid year or month.');
+      }
+      gte = month ? new Date(year, month - 1, 1, 0, 0, 0, 0) : new Date(year, 0, 1, 0, 0, 0, 0);
+      lte = month ? new Date(year, month, 0, 23, 59, 59, 999) : new Date(year, 11, 31, 23, 59, 59, 999);
+      label = month ? `${MONTHS[month - 1]} ${year}` : `${year} (Full Year)`;
     }
-    const gte = month ? new Date(year, month - 1, 1, 0, 0, 0, 0) : new Date(year, 0, 1, 0, 0, 0, 0);
-    const lte = month ? new Date(year, month, 0, 23, 59, 59, 999) : new Date(year, 11, 31, 23, 59, 59, 999);
 
     const [hospitals, babies, screenings, followUps] = await Promise.all([
       this.prisma.hospital.findMany({
@@ -208,7 +231,9 @@ export class MonthlyReportService {
     return {
       year,
       month,
-      label: month ? `${MONTHS[month - 1]} ${year}` : `${year} (Full Year)`,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      label,
       screening: groups((h) => ({
         name: h.name,
         births: births.get(h.id),
@@ -234,8 +259,13 @@ export class MonthlyReportService {
     };
   }
 
-  async buildDocx(yearStr?: string, monthStr?: string): Promise<{ buffer: Buffer; filename: string }> {
-    const r = await this.build(yearStr, monthStr);
+  async buildDocx(
+    yearStr?: string,
+    monthStr?: string,
+    startDateStr?: string,
+    endDateStr?: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const r = await this.build(yearStr, monthStr, startDateStr, endDateStr);
     const border = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
     const borders = { top: border, bottom: border, left: border, right: border };
     const yellowFill = { type: ShadingType.CLEAR, color: 'auto', fill: 'FFFF00' };
@@ -492,9 +522,12 @@ export class MonthlyReportService {
       resTableRows.push(makeGrandTotal(resAll, resCols));
     }
 
-    const reportTitle = r.month
-      ? `MONTHLY REPORT – ${MONTHS[r.month - 1].toUpperCase()} ${r.year}`
-      : `YEARLY REPORT – ${r.year}`;
+    const reportTitle =
+      r.startDate && r.endDate
+        ? `REPORT – ${r.startDate} TO ${r.endDate}`
+        : r.month
+          ? `MONTHLY REPORT – ${MONTHS[r.month - 1].toUpperCase()} ${r.year}`
+          : `YEARLY REPORT – ${r.year}`;
 
     const doc = new Document({
       sections: [
@@ -518,9 +551,12 @@ export class MonthlyReportService {
     });
 
     const buffer = await Packer.toBuffer(doc);
-    const filename = r.month
-      ? `monthly-report-${r.year}-${String(r.month).padStart(2, '0')}.docx`
-      : `yearly-report-${r.year}.docx`;
+    const filename =
+      r.startDate && r.endDate
+        ? `report-${r.startDate}-to-${r.endDate}.docx`
+        : r.month
+          ? `monthly-report-${r.year}-${String(r.month).padStart(2, '0')}.docx`
+          : `yearly-report-${r.year}.docx`;
     return { buffer, filename };
   }
 }

@@ -77,24 +77,34 @@ export interface MonthlyReport {
   followUpResults: ReportGroup<{ name: string; normal: MF; hearing: MF; speech: MF; multiple: MF }>[];
 }
 
+export interface ReportPeriodParams {
+  year: number;
+  month?: number;
+  startDate?: string;
+  endDate?: string;
+}
+
 export const monthlyReportService = {
-  get: async (year: number, month?: number): Promise<MonthlyReport> => {
-    const { data } = await apiClient.get('/dashboard/monthly-report', {
-      params: { year, ...(month ? { month } : {}) },
-    });
+  get: async (year: number, month?: number, startDate?: string, endDate?: string): Promise<MonthlyReport> => {
+    const params = startDate && endDate ? { startDate, endDate } : { year, ...(month ? { month } : {}) };
+    const { data } = await apiClient.get('/dashboard/monthly-report', { params });
     return data;
   },
-  downloadDocx: async (year: number, month?: number): Promise<void> => {
+  downloadDocx: async (year: number, month?: number, startDate?: string, endDate?: string): Promise<void> => {
+    const params = startDate && endDate ? { startDate, endDate } : { year, ...(month ? { month } : {}) };
     const res = await apiClient.get('/dashboard/monthly-report/download', {
-      params: { year, ...(month ? { month } : {}) },
+      params,
       responseType: 'blob',
     });
     const url = URL.createObjectURL(res.data as Blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = month
-      ? `monthly-report-${year}-${String(month).padStart(2, '0')}.docx`
-      : `yearly-report-${year}.docx`;
+    a.download =
+      startDate && endDate
+        ? `report-${startDate}-to-${endDate}.docx`
+        : month
+          ? `monthly-report-${year}-${String(month).padStart(2, '0')}.docx`
+          : `yearly-report-${year}.docx`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -164,21 +174,26 @@ export interface AnalyticsWorkbookData {
 }
 
 export const analyticsWorkbookService = {
-  get: async (year: number, month?: number): Promise<AnalyticsWorkbookData> => {
-    const { data } = await apiClient.get('/dashboard/analytics-workbook', {
-      params: { year, ...(month ? { month } : {}) },
-    });
+  get: async (year: number, month?: number, startDate?: string, endDate?: string): Promise<AnalyticsWorkbookData> => {
+    const params = startDate && endDate ? { startDate, endDate } : { year, ...(month ? { month } : {}) };
+    const { data } = await apiClient.get('/dashboard/analytics-workbook', { params });
     return data;
   },
-  downloadXlsx: async (year: number, month?: number): Promise<void> => {
+  downloadXlsx: async (year: number, month?: number, startDate?: string, endDate?: string): Promise<void> => {
+    const params = startDate && endDate ? { startDate, endDate } : { year, ...(month ? { month } : {}) };
     const res = await apiClient.get('/dashboard/analytics-workbook/download', {
-      params: { year, ...(month ? { month } : {}) },
+      params,
       responseType: 'blob',
     });
     const url = URL.createObjectURL(res.data as Blob);
     const a = document.createElement('a');
     a.href = url;
-    const suffix = month ? `${year}-${String(month).padStart(2, '0')}` : `${year}`;
+    const suffix =
+      startDate && endDate
+        ? `${startDate}-to-${endDate}`
+        : month
+          ? `${year}-${String(month).padStart(2, '0')}`
+          : `${year}`;
     a.download = `aiish-analytics-${suffix}.xlsx`;
     document.body.appendChild(a);
     a.click();
